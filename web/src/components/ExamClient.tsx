@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { SubtesType } from '@/lib/types';
@@ -56,6 +56,63 @@ export interface ExamClientProps {
   startedAt?: string;
 }
 
+function formatTimer(totalSec: number) {
+  const hours = Math.floor(totalSec / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+  const seconds = totalSec % 60;
+
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  if (hours > 0) {
+    return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+  }
+  return `${pad(minutes)}:${pad(seconds)}`;
+}
+
+interface ExamTimerProps {
+  initialSeconds: number;
+  remainingRef: React.MutableRefObject<number>;
+  onTimeUp: () => void;
+}
+
+const ExamTimer = memo(({ initialSeconds, remainingRef, onTimeUp }: ExamTimerProps) => {
+  const [seconds, setSeconds] = useState(initialSeconds);
+  const onTimeUpRef = useRef(onTimeUp);
+  onTimeUpRef.current = onTimeUp;
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setSeconds((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          remainingRef.current = 0;
+          onTimeUpRef.current();
+          return 0;
+        }
+        const next = prev - 1;
+        remainingRef.current = next;
+        return next;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [remainingRef]);
+
+  return (
+    <div
+      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-bold border transition-colors ${
+        seconds < 300
+          ? 'bg-rose-50 text-rose-600 border-rose-200 animate-pulse'
+          : 'bg-slate-50 text-slate-800 border-slate-200'
+      }`}
+    >
+      <Clock className="w-3.5 h-3.5" />
+      <span>{formatTimer(seconds)}</span>
+    </div>
+  );
+});
+
+ExamTimer.displayName = 'ExamTimer';
+
 export const ExamClient: React.FC<ExamClientProps> = ({
   attemptId,
   mode,
@@ -69,7 +126,7 @@ export const ExamClient: React.FC<ExamClientProps> = ({
   startedAt,
 }) => {
   const router = useRouter();
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   const displayTitle =
     title ||
@@ -115,7 +172,8 @@ export const ExamClient: React.FC<ExamClientProps> = ({
     return effectiveTotalSeconds;
   };
 
-  const [remainingSeconds, setRemainingSeconds] = useState<number>(calculateInitialRemaining);
+  const initialRemaining = useMemo(() => calculateInitialRemaining(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const remainingSecondsRef = useRef<number>(initialRemaining);
 
   // Per-question timer tracker
   const questionStartTimeRef = useRef<number>(Date.now());
@@ -145,8 +203,8 @@ export const ExamClient: React.FC<ExamClientProps> = ({
       // 2. Tandai attempt selesai
       const finishTime = new Date().toISOString();
       let durasiDetik = 0;
-      if (effectiveTotalSeconds > 0 && remainingSeconds !== undefined) {
-        durasiDetik = Math.max(0, effectiveTotalSeconds - remainingSeconds);
+      if (effectiveTotalSeconds > 0) {
+        durasiDetik = Math.max(0, effectiveTotalSeconds - remainingSecondsRef.current);
       } else if (startedAt) {
         durasiDetik = Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000);
       }
@@ -170,25 +228,16 @@ export const ExamClient: React.FC<ExamClientProps> = ({
       alert('Terjadi kendala saat mengirim jawaban. Silakan coba lagi.');
       setIsSubmitting(false);
     }
-  }, [attemptId, answers, currentQuestion, effectiveTotalSeconds, isSubmitting, remainingSeconds, router, startedAt, supabase]);
+  }, [attemptId, answers, currentQuestion, effectiveTotalSeconds, isSubmitting, router, startedAt, supabase]);
 
-  // Timer Tick
+  // Persist answers to localStorage outside state updater
   useEffect(() => {
-    if (!hasTimer) return;
-
-    const timer = setInterval(() => {
-      setRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          handleSubmitExam();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [hasTimer, handleSubmitExam]);
+    try {
+      localStorage.setItem(`skd_attempt_${attemptId}`, JSON.stringify(answers));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [attemptId, answers]);
 
   // Update question time on question change
   const recordQuestionTime = useCallback(() => {
@@ -248,14 +297,10 @@ export const ExamClient: React.FC<ExamClientProps> = ({
       jawaban: newJawaban,
     };
 
-    setAnswers((prev) => {
-      const updated = {
-        ...prev,
-        [qId]: updatedState,
-      };
-      localStorage.setItem(`skd_attempt_${attemptId}`, JSON.stringify(updated));
-      return updated;
-    });
+    setAnswers((prev) => ({
+      ...prev,
+      [qId]: updatedState,
+    }));
 
     try {
       await supabase.from('attempt_answers').upsert({
@@ -282,14 +327,10 @@ export const ExamClient: React.FC<ExamClientProps> = ({
       ragu: newRagu,
     };
 
-    setAnswers((prev) => {
-      const updated = {
-        ...prev,
-        [qId]: updatedState,
-      };
-      localStorage.setItem(`skd_attempt_${attemptId}`, JSON.stringify(updated));
-      return updated;
-    });
+    setAnswers((prev) => ({
+      ...prev,
+      [qId]: updatedState,
+    }));
 
     try {
       await supabase.from('attempt_answers').upsert({
@@ -302,19 +343,6 @@ export const ExamClient: React.FC<ExamClientProps> = ({
     } catch (e) {
       console.error('Failed to sync ragu to server:', e);
     }
-  };
-
-  // Format Timer HH:MM:SS atau MM:SS
-  const formatTimer = (totalSec: number) => {
-    const hours = Math.floor(totalSec / 3600);
-    const minutes = Math.floor((totalSec % 3600) / 60);
-    const seconds = totalSec % 60;
-
-    const pad = (n: number) => n.toString().padStart(2, '0');
-    if (hours > 0) {
-      return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
-    }
-    return `${pad(minutes)}:${pad(seconds)}`;
   };
 
   // Summary Counts
@@ -359,16 +387,11 @@ export const ExamClient: React.FC<ExamClientProps> = ({
           {/* Timer & Mobile Drawer Trigger */}
           <div className="flex items-center gap-2 shrink-0">
             {hasTimer ? (
-              <div
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-bold border transition ${
-                  remainingSeconds < 300
-                    ? 'bg-rose-50 text-rose-600 border-rose-200 animate-pulse'
-                    : 'bg-slate-50 text-slate-800 border-slate-200'
-                }`}
-              >
-                <Clock className="w-3.5 h-3.5" />
-                <span>{formatTimer(remainingSeconds)}</span>
-              </div>
+              <ExamTimer
+                initialSeconds={initialRemaining}
+                remainingRef={remainingSecondsRef}
+                onTimeUp={handleSubmitExam}
+              />
             ) : (
               <div className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                 <Info className="w-3 h-3" />
@@ -477,14 +500,14 @@ export const ExamClient: React.FC<ExamClientProps> = ({
                       key={letter}
                       type="button"
                       onClick={() => handleSelectOption(letter)}
-                      className={`w-full text-left p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm flex items-start gap-2.5 transition ${
+                      className={`w-full text-left p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm flex items-start gap-2.5 touch-manipulation select-none cursor-pointer active:scale-[0.99] transition-colors duration-75 ${
                         isSelected
                           ? 'border-blue-600 bg-blue-50/70 text-blue-950 font-medium shadow-xs ring-2 ring-blue-500/20'
-                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80 text-slate-800'
+                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80 active:bg-slate-100 text-slate-800'
                       }`}
                     >
                       <div
-                        className={`w-6.5 h-6.5 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 transition ${
+                        className={`w-6.5 h-6.5 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 transition-colors duration-75 ${
                           isSelected
                             ? 'bg-blue-600 text-white shadow-xs'
                             : 'bg-slate-100 text-slate-600 border border-slate-200'
@@ -494,7 +517,7 @@ export const ExamClient: React.FC<ExamClientProps> = ({
                       </div>
 
                       {/* Render Teks Opsi atau Gambar Opsi (Figural) */}
-                      <div className="flex-1 pt-0.5 overflow-x-auto text-xs sm:text-sm leading-normal">
+                      <div className="flex-1 min-w-0 pt-0.5 break-words text-xs sm:text-sm leading-normal">
                         <MarkdownRenderer content={optionText} />
                       </div>
                     </button>
