@@ -10,9 +10,68 @@ interface MarkdownRendererProps {
   className?: string;
 }
 
+function formatRawPipeTables(text: string): string {
+  const lines = text.split(/\r?\n/);
+  const out: string[] = [];
+  let i = 0;
+
+  const isPipeRow = (line: string) => {
+    const t = line.trim();
+    return t.includes('|') && !t.includes('\\|') && !t.startsWith('$$');
+  };
+
+  while (i < lines.length) {
+    if (isPipeRow(lines[i])) {
+      const block: string[] = [];
+      while (i < lines.length && isPipeRow(lines[i])) {
+        block.push(lines[i].trim());
+        i++;
+      }
+
+      const alreadyMarkdownTable = block.some((l) => /^\|?[\s:-]+\|/.test(l) && l.includes('---'));
+      if (block.length >= 2 && !alreadyMarkdownTable) {
+        const parsedRows = block.map((l) => {
+          const stripped = l.replace(/^\|/, '').replace(/\|$/, '');
+          return stripped.split('|').map((c) => c.trim());
+        });
+        const colCount = Math.max(...parsedRows.map((r) => r.length));
+        const padRow = (r: string[]) => {
+          const padded = [...r];
+          while (padded.length < colCount) padded.push('');
+          return `| ${padded.join(' | ')} |`;
+        };
+        const sepRow = `| ${Array(colCount).fill(':---:').join(' | ')} |`;
+
+        // Check if row 0 is a header (contains letters other than single variable x/a/b/m/n)
+        const firstRowHasHeaderText = parsedRows[0].some((cell) => /[A-Za-z]{2,}|Urutan|Kolom|Nilai/i.test(cell));
+
+        if (out.length > 0 && out[out.length - 1].trim() !== '') out.push('');
+        if (firstRowHasHeaderText) {
+          out.push(padRow(parsedRows[0]));
+          out.push(sepRow);
+          for (let r = 1; r < parsedRows.length; r++) out.push(padRow(parsedRows[r]));
+        } else {
+          out.push(`| ${Array(colCount).fill('').join(' | ')} |`);
+          out.push(sepRow);
+          for (let r = 0; r < parsedRows.length; r++) out.push(padRow(parsedRows[r]));
+        }
+        if (i < lines.length && lines[i].trim() !== '') out.push('');
+      } else {
+        out.push(...block);
+      }
+    } else {
+      out.push(lines[i]);
+      i++;
+    }
+  }
+
+  return out.join('\n');
+}
+
 function preprocessMarkdown(content: string): string {
   if (!content) return '';
-  return content
+  const withTables = formatRawPipeTables(content);
+  return withTables
     // Convert \[ ... \] to $$ ... $$ (display math)
     .replace(/\\\[([\s\S]*?)\\\]/g, (_, math) => {
       const clean = math.replace(/\\\s+/g, ' ').trim();
@@ -49,15 +108,15 @@ const REHYPE_PLUGINS: any[] = [
 
 const MARKDOWN_COMPONENTS: Components = {
   table: ({ node, ...props }) => (
-    <div className="overflow-x-auto my-3 border border-slate-200 rounded-lg shadow-xs">
-      <table className="min-w-full divide-y divide-slate-200 text-xs md:text-sm" {...props} />
+    <div className="overflow-x-auto my-3 border border-slate-200 rounded-lg shadow-xs w-fit max-w-full">
+      <table className="divide-y divide-slate-200 text-xs md:text-sm [&_thead:not(:has(th:not(:empty)))]:hidden" {...props} />
     </div>
   ),
   th: ({ node, ...props }) => (
-    <th className="bg-slate-100 px-3 py-2 text-left font-semibold text-slate-700" {...props} />
+    <th className="bg-slate-100 px-3.5 py-2 text-center font-semibold text-slate-700 border-x border-slate-200 first:border-l-0 last:border-r-0" {...props} />
   ),
   td: ({ node, ...props }) => (
-    <td className="px-3 py-2 border-t border-slate-100 text-slate-700" {...props} />
+    <td className="px-3.5 py-2 border-t border-x border-slate-100 first:border-l-0 last:border-r-0 text-slate-700 text-center" {...props} />
   ),
   p: ({ node, ...props }) => <p className="mb-2 last:mb-0" {...props} />,
   ul: ({ node, ...props }) => <ul className="list-disc pl-5 my-2 space-y-1" {...props} />,
