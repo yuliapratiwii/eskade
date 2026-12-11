@@ -68,6 +68,78 @@ interface DashboardClientProps {
   userEmail?: string | null;
 }
 
+function levenshtein(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  const dp = Array.from({ length: m + 1 }, () => new Array<number>(n + 1));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+    }
+  }
+  return dp[m][n];
+}
+
+function isSubsequence(needle: string, hay: string): boolean {
+  let i = 0;
+  for (let j = 0; j < hay.length && i < needle.length; j++) {
+    if (needle[i] === hay[j]) i++;
+  }
+  return i === needle.length;
+}
+
+function scoreExamMatch(exam: ActiveExamInfo, tokens: string[]): number {
+  const judulLower = exam.judul.toLowerCase();
+  const haystack = [
+    exam.judul,
+    exam.subtes || '',
+    exam.tipe === 'tryout' ? 'try out penuh tryout' : `subtes ${exam.subtes || ''}`,
+    ...(exam.topikList || []),
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  const compactHaystack = haystack.replace(/[^a-z0-9]/g, '');
+  const words = haystack.split(/[^a-z0-9]+/).filter(Boolean);
+
+  let totalScore = 0;
+  for (const rawToken of tokens) {
+    const token = rawToken.replace(/[^a-z0-9]/g, '');
+    if (!token) continue;
+
+    let best = 0;
+    if (words.some((w) => w === token)) {
+      best = 100;
+    } else if (words.some((w) => w.startsWith(token))) {
+      best = 85;
+    } else if (haystack.includes(rawToken) || compactHaystack.includes(token)) {
+      best = 70;
+    } else if (token.length >= 3) {
+      const maxDist = token.length <= 5 ? 1 : 2;
+      for (const w of words) {
+        if (Math.abs(w.length - token.length) <= maxDist && levenshtein(token, w) <= maxDist) {
+          best = Math.max(best, 45);
+        } else if (w.length > token.length && levenshtein(token, w.slice(0, token.length)) <= 1) {
+          best = Math.max(best, 40);
+        } else if (w.length >= token.length && isSubsequence(token, w)) {
+          best = Math.max(best, 30);
+        }
+      }
+    }
+
+    if (best === 0) return 0;
+    if (judulLower.includes(rawToken)) best += 15;
+    totalScore += best;
+  }
+
+  return totalScore;
+}
+
 export const DashboardClient: React.FC<DashboardClientProps> = ({
   userId,
   nama,
@@ -439,30 +511,32 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
         {/* List Card Paket */}
         {(() => {
           const qNorm = searchQuery.trim().toLowerCase();
-          const filtered = activeExams
+          const searchTokens = qNorm ? qNorm.split(/\s+/).filter(Boolean) : [];
+
+          const scored = activeExams
             .filter((e) => {
               if (examTab === 'tryout' && e.tipe !== 'tryout') return false;
               if (examTab !== 'all' && examTab !== 'tryout' && e.subtes !== examTab) return false;
-
-              if (!qNorm) return true;
-              const haystack = [
-                e.judul,
-                e.subtes || '',
-                e.tipe === 'tryout' ? 'try out penuh tryout' : `subtes ${e.subtes || ''}`,
-                ...(e.topikList || []),
-              ]
-                .join(' ')
-                .toLowerCase();
-              return qNorm.split(/\s+/).every((token) => haystack.includes(token));
+              return true;
             })
+            .map((e) => ({
+              exam: e,
+              score: searchTokens.length > 0 ? scoreExamMatch(e, searchTokens) : 1,
+            }))
+            .filter((item) => item.score > 0)
             .sort((a, b) => {
+              if (searchTokens.length > 0 && b.score !== a.score) {
+                return b.score - a.score;
+              }
               const groupOrder: Record<string, number> = { tryout: 1, TWK: 2, TIU: 3, TKP: 4 };
-              const groupA = a.tipe === 'tryout' ? 'tryout' : (a.subtes || '');
-              const groupB = b.tipe === 'tryout' ? 'tryout' : (b.subtes || '');
+              const groupA = a.exam.tipe === 'tryout' ? 'tryout' : (a.exam.subtes || '');
+              const groupB = b.exam.tipe === 'tryout' ? 'tryout' : (b.exam.subtes || '');
               const diff = (groupOrder[groupA] || 99) - (groupOrder[groupB] || 99);
               if (diff !== 0) return diff;
-              return a.judul.localeCompare(b.judul, 'id', { numeric: true, sensitivity: 'base' });
+              return a.exam.judul.localeCompare(b.exam.judul, 'id', { numeric: true, sensitivity: 'base' });
             });
+
+          const filtered = scored.map((item) => item.exam);
 
           if (filtered.length === 0) {
             return (
