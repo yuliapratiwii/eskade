@@ -32,6 +32,8 @@ import {
   ShieldCheck,
   CheckCircle2,
   Trash2,
+  Search,
+  X,
 } from 'lucide-react';
 
 interface AttemptRecord {
@@ -85,6 +87,7 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
   const [isTopicModalOpen, setIsTopicModalOpen] = useState(false);
   const [examTab, setExamTab] = useState<'all' | 'TIU' | 'TWK' | 'TKP' | 'tryout'>('all');
   const [examPage, setExamPage] = useState(1);
+  const [searchQuery, setSearchQuery] = useState('');
   const [showAdminModal, setShowAdminModal] = useState(false);
 
   const PACKAGES_PER_PAGE = 9;
@@ -370,6 +373,34 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
           )}
         </div>
 
+        {/* Pencarian Paket / Subtes / Materi */}
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setExamPage(1);
+            }}
+            placeholder="Cari nama paket, subtes (TIU/TWK/TKP), atau materi (misal: Silogisme, Pancasila, Figural)..."
+            className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-purple-400 focus:ring-2 focus:ring-purple-500/15 outline-none text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 transition"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setExamPage(1);
+              }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+              aria-label="Hapus pencarian"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
         {/* Tab Filter Subtes */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
           {[
@@ -407,11 +438,22 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
 
         {/* List Card Paket */}
         {(() => {
+          const qNorm = searchQuery.trim().toLowerCase();
           const filtered = activeExams
             .filter((e) => {
-              if (examTab === 'all') return true;
-              if (examTab === 'tryout') return e.tipe === 'tryout';
-              return e.subtes === examTab;
+              if (examTab === 'tryout' && e.tipe !== 'tryout') return false;
+              if (examTab !== 'all' && examTab !== 'tryout' && e.subtes !== examTab) return false;
+
+              if (!qNorm) return true;
+              const haystack = [
+                e.judul,
+                e.subtes || '',
+                e.tipe === 'tryout' ? 'try out penuh tryout' : `subtes ${e.subtes || ''}`,
+                ...(e.topikList || []),
+              ]
+                .join(' ')
+                .toLowerCase();
+              return qNorm.split(/\s+/).every((token) => haystack.includes(token));
             })
             .sort((a, b) => {
               const groupOrder: Record<string, number> = { tryout: 1, TWK: 2, TIU: 3, TKP: 4 };
@@ -427,13 +469,30 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
               <div className="bg-white rounded-2xl border border-dashed border-slate-200 p-8 text-center space-y-2">
                 <Package className="w-8 h-8 mx-auto text-slate-300" />
                 <h3 className="font-bold text-slate-800 text-xs sm:text-sm">
-                  Belum Ada Paket untuk Kategori Ini
+                  {qNorm ? `Tidak Ditemukan Paket untuk "${searchQuery.trim()}"` : 'Belum Ada Paket untuk Kategori Ini'}
                 </h3>
                 <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
-                  {userRole === 'admin'
+                  {qNorm
+                    ? 'Coba kata kunci lain seperti TIU, TWK, TKP, Try Out, Silogisme, atau Pancasila.'
+                    : userRole === 'admin'
                     ? 'Anda dapat membuat paket latihan baru dengan jumlah soal fleksibel (misal 30 soal) langsung dari panel admin.'
                     : 'Admin belum menerbitkan paket pada kategori ini. Anda tetap bisa berlatih menggunakan mode acak di bawah.'}
                 </p>
+                {qNorm && (
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setExamPage(1);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Reset Pencarian</span>
+                    </button>
+                  </div>
+                )}
                 {userRole === 'admin' && (
                   <div className="pt-2">
                     <Link
