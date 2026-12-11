@@ -15,6 +15,7 @@ import {
   Clock,
   RotateCcw,
   BookOpen,
+  ChevronLeft,
   ChevronRight,
   Sparkles,
   AlertCircle,
@@ -83,7 +84,43 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isTopicModalOpen, setIsTopicModalOpen] = useState(false);
   const [examTab, setExamTab] = useState<'all' | 'TIU' | 'TWK' | 'TKP' | 'tryout'>('all');
+  const [examPage, setExamPage] = useState(1);
   const [showAdminModal, setShowAdminModal] = useState(false);
+
+  const PACKAGES_PER_PAGE = 9;
+
+  // Map status pengerjaan per exam_id (sudah selesai / sedang berjalan)
+  const examStatusMap = new Map<
+    string,
+    {
+      completedCount: number;
+      bestScore: number | null;
+      latestCompletedId: string | null;
+      inProgressId: string | null;
+    }
+  >();
+
+  for (const h of attemptHistory) {
+    if (!h.exam_id) continue;
+    const prev = examStatusMap.get(h.exam_id) || {
+      completedCount: 0,
+      bestScore: null,
+      latestCompletedId: null,
+      inProgressId: null,
+    };
+
+    if (h.selesai !== null) {
+      prev.completedCount += 1;
+      if (!prev.latestCompletedId) prev.latestCompletedId = h.id;
+      if (h.skor !== null) {
+        prev.bestScore = prev.bestScore === null ? h.skor : Math.max(prev.bestScore, h.skor);
+      }
+    } else if (!prev.inProgressId) {
+      prev.inProgressId = h.id;
+    }
+
+    examStatusMap.set(h.exam_id, prev);
+  }
 
   // Filter completed attempts for stats and chart
   const completedHistory = attemptHistory.filter((h) => h.selesai !== null && h.skor !== null);
@@ -344,7 +381,10 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
           ].map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setExamTab(tab.id as any)}
+              onClick={() => {
+                setExamTab(tab.id as any);
+                setExamPage(1);
+              }}
               className={`px-3 py-1.5 rounded-xl font-semibold transition shrink-0 flex items-center gap-1.5 ${
                 examTab === tab.id
                   ? 'bg-purple-600 text-white shadow-xs shadow-purple-200'
@@ -409,112 +449,261 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
             );
           }
 
+          const totalPages = Math.max(1, Math.ceil(filtered.length / PACKAGES_PER_PAGE));
+          const safePage = Math.min(examPage, totalPages);
+          const startIdx = (safePage - 1) * PACKAGES_PER_PAGE;
+          const paginated = filtered.slice(startIdx, startIdx + PACKAGES_PER_PAGE);
+
+          // Susun daftar halaman dengan elipsis bila banyak halaman
+          const pageItems: (number | 'dots-left' | 'dots-right')[] = [];
+          if (totalPages <= 7) {
+            for (let p = 1; p <= totalPages; p++) pageItems.push(p);
+          } else {
+            pageItems.push(1);
+            if (safePage > 3) pageItems.push('dots-left');
+            for (let p = Math.max(2, safePage - 1); p <= Math.min(totalPages - 1, safePage + 1); p++) {
+              pageItems.push(p);
+            }
+            if (safePage < totalPages - 2) pageItems.push('dots-right');
+            pageItems.push(totalPages);
+          }
+
           return (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {filtered.map((exam) => (
-                <div
-                  key={exam.id}
-                  className="bg-white rounded-2xl border border-slate-200 hover:border-purple-300 p-4 sm:p-5 shadow-xs hover:shadow-md transition flex flex-col justify-between group"
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider ${
-                          exam.subtes === 'TIU'
-                            ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                            : exam.subtes === 'TWK'
-                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                            : exam.subtes === 'TKP'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : 'bg-purple-50 text-purple-700 border border-purple-200'
-                        }`}
-                      >
-                        {exam.tipe === 'tryout' ? 'Try Out Penuh' : `Subtes ${exam.subtes}`}
-                      </span>
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {paginated.map((exam) => {
+                  const status = examStatusMap.get(exam.id);
+                  const isDone = Boolean(status && status.completedCount > 0);
+                  const isInProgress = Boolean(!isDone && status?.inProgressId);
 
-                      <div className="flex items-center gap-2 text-[11px] text-slate-500 font-medium">
-                        {exam.questionCount !== undefined && exam.questionCount > 0 && (
-                          <span className="font-bold text-slate-700">
-                            {exam.questionCount} Soal
+                  return (
+                    <div
+                      key={exam.id}
+                      className={`rounded-2xl border p-4 sm:p-5 shadow-xs hover:shadow-md transition flex flex-col justify-between group ${
+                        isDone
+                          ? 'bg-emerald-50/25 border-emerald-200 hover:border-emerald-300'
+                          : isInProgress
+                          ? 'bg-amber-50/25 border-amber-200 hover:border-amber-300'
+                          : 'bg-white border-slate-200 hover:border-purple-300'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider ${
+                              exam.subtes === 'TIU'
+                                ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                : exam.subtes === 'TWK'
+                                ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                : exam.subtes === 'TKP'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-purple-50 text-purple-700 border border-purple-200'
+                            }`}
+                          >
+                            {exam.tipe === 'tryout' ? 'Try Out Penuh' : `Subtes ${exam.subtes}`}
                           </span>
-                        )}
-                        <span>•</span>
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-                          {exam.durasi_menit} Menit
-                        </span>
-                      </div>
-                    </div>
 
-                    <h3 className="font-bold text-slate-900 text-sm group-hover:text-purple-700 transition">
-                      {exam.judul}
-                    </h3>
-
-                    {/* Keterangan Karakteristik Soal (Campur Semua Topik / Khusus Topik / Lengkap) */}
-                    <div className="mt-2.5 space-y-1.5">
-                      {exam.tipe === 'tryout' ? (
-                        <div className="space-y-1">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                            ⚡ Try Out Penuh (TWK • TIU • TKP)
-                          </span>
-                          <p className="text-[11px] text-slate-500">
-                            Simulasi gabungan seluruh materi SKD standar CAT BKN
-                          </p>
-                        </div>
-                      ) : exam.topikList && exam.topikList.length === 1 ? (
-                        <div className="space-y-1">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
-                            🎯 Khusus: {exam.topikList[0]}
-                          </span>
-                          <p className="text-[11px] text-slate-500">
-                            Fokus latihan intensif materi {exam.topikList[0]}
-                          </p>
-                        </div>
-                      ) : exam.topikList && exam.topikList.length > 1 ? (
-                        <div className="space-y-1.5">
-                          <div className="flex items-center gap-1.5">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-purple-800 border border-purple-200">
-                              🔀 Campur ({exam.topikList.length} Topik)
+                          <div className="flex items-center gap-2 text-[11px] text-slate-500 font-medium">
+                            {exam.questionCount !== undefined && exam.questionCount > 0 && (
+                              <span className="font-bold text-slate-700">
+                                {exam.questionCount} Soal
+                              </span>
+                            )}
+                            <span>•</span>
+                            <span className="flex items-center gap-1">
+                              <Clock className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                              {exam.durasi_menit} Menit
                             </span>
                           </div>
-                          <div className="flex flex-wrap gap-1">
-                            {exam.topikList.map((t) => (
-                              <span
-                                key={t}
-                                className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200"
-                              >
-                                {t}
+                        </div>
+
+                        <h3 className="font-bold text-slate-900 text-sm group-hover:text-purple-700 transition">
+                          {exam.judul}
+                        </h3>
+
+                        {/* Badge Status Pengerjaan User */}
+                        {isDone && status && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                              Sudah Dikerjakan{status.completedCount > 1 ? ` (${status.completedCount}×)` : ''}
+                            </span>
+                            {status.bestScore !== null && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-emerald-700 border border-emerald-200">
+                                Skor: {status.bestScore}
                               </span>
-                            ))}
+                            )}
                           </div>
+                        )}
+                        {isInProgress && (
+                          <div className="mt-1.5">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                              <Clock className="w-3 h-3 text-amber-600 shrink-0" />
+                              Sedang Berjalan
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Keterangan Karakteristik Soal (Campur Semua Topik / Khusus Topik / Lengkap) */}
+                        <div className="mt-2.5 space-y-1.5">
+                          {exam.tipe === 'tryout' ? (
+                            <div className="space-y-1">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                ⚡ Try Out Penuh (TWK • TIU • TKP)
+                              </span>
+                              <p className="text-[11px] text-slate-500">
+                                Simulasi gabungan seluruh materi SKD standar CAT BKN
+                              </p>
+                            </div>
+                          ) : exam.topikList && exam.topikList.length === 1 ? (
+                            <div className="space-y-1">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                                🎯 Khusus: {exam.topikList[0]}
+                              </span>
+                              <p className="text-[11px] text-slate-500">
+                                Fokus latihan intensif materi {exam.topikList[0]}
+                              </p>
+                            </div>
+                          ) : exam.topikList && exam.topikList.length > 1 ? (
+                            <div className="space-y-1.5">
+                              <div className="flex items-center gap-1.5">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-purple-800 border border-purple-200">
+                                  🔀 Campur ({exam.topikList.length} Topik)
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap gap-1">
+                                {exam.topikList.map((t) => (
+                                  <span
+                                    key={t}
+                                    className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200"
+                                  >
+                                    {t}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-slate-500">
+                              Paket latihan subtes {exam.subtes}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {isInProgress && status?.inProgressId ? (
+                        <Link
+                          href={`/ujian/${status.inProgressId}`}
+                          prefetch={true}
+                          className="mt-4 w-full py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5"
+                        >
+                          <span>Lanjutkan Ujian</span>
+                          <ChevronRight className="w-4 h-4 shrink-0" />
+                        </Link>
+                      ) : isDone && status?.latestCompletedId ? (
+                        <div className="mt-4 flex items-center gap-2">
+                          <Link
+                            href={`/ujian/${status.latestCompletedId}/pembahasan`}
+                            prefetch={true}
+                            className="flex-1 py-2.5 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-1"
+                          >
+                            <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                            <span>Pembahasan</span>
+                          </Link>
+                          <button
+                            onClick={() => handleStartPackage(exam.id)}
+                            disabled={loadingMode !== null}
+                            className="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold transition flex items-center justify-center gap-1 disabled:opacity-50"
+                            title="Kerjakan Ulang Paket Ini"
+                          >
+                            {loadingMode === exam.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <>
+                                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                                <span>Ulangi</span>
+                              </>
+                            )}
+                          </button>
                         </div>
                       ) : (
-                        <p className="text-[11px] text-slate-500">
-                          Paket latihan subtes {exam.subtes}
-                        </p>
+                        <button
+                          onClick={() => handleStartPackage(exam.id)}
+                          disabled={loadingMode !== null}
+                          className="mt-4 w-full py-2.5 px-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5 disabled:opacity-50"
+                        >
+                          {loadingMode === exam.id ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <span>Menyiapkan Ujian...</span>
+                            </>
+                          ) : (
+                            <>
+                              <span>Mulai Kerjakan Paket</span>
+                              <ChevronRight className="w-4 h-4 shrink-0" />
+                            </>
+                          )}
+                        </button>
                       )}
                     </div>
-                  </div>
+                  );
+                })}
+              </div>
 
-                  <button
-                    onClick={() => handleStartPackage(exam.id)}
-                    disabled={loadingMode !== null}
-                    className="mt-4 w-full py-2.5 px-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5 disabled:opacity-50"
-                  >
-                    {loadingMode === exam.id ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>Menyiapkan Ujian...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Mulai Kerjakan Paket</span>
-                        <ChevronRight className="w-4 h-4 shrink-0" />
-                      </>
+              {/* Pagination Bar */}
+              {totalPages > 1 && (
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-2">
+                  <p className="text-[11px] text-slate-500">
+                    Menampilkan <span className="font-semibold text-slate-700">{startIdx + 1}</span>–
+                    <span className="font-semibold text-slate-700">
+                      {Math.min(startIdx + PACKAGES_PER_PAGE, filtered.length)}
+                    </span>{' '}
+                    dari <span className="font-semibold text-slate-700">{filtered.length}</span> paket
+                  </p>
+
+                  <div className="flex items-center gap-1 flex-wrap justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setExamPage((p) => Math.max(1, p - 1))}
+                      disabled={safePage === 1}
+                      className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                      aria-label="Halaman sebelumnya"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+
+                    {pageItems.map((item) =>
+                      typeof item === 'string' ? (
+                        <span key={item} className="px-1.5 text-xs text-slate-400">
+                          ...
+                        </span>
+                      ) : (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setExamPage(item)}
+                          className={`min-w-[30px] h-7.5 px-2 rounded-lg text-xs font-bold transition ${
+                            safePage === item
+                              ? 'bg-purple-600 text-white shadow-xs'
+                              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                          }`}
+                        >
+                          {item}
+                        </button>
+                      )
                     )}
-                  </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setExamPage((p) => Math.min(totalPages, p + 1))}
+                      disabled={safePage === totalPages}
+                      className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                      aria-label="Halaman berikutnya"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
-              ))}
+              )}
             </div>
           );
         })()}
