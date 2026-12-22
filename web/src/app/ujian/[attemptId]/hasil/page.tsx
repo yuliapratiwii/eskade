@@ -43,7 +43,7 @@ export default async function ExamResultPage({ params }: ResultPageProps) {
   ] = await Promise.all([
     supabase
       .from('attempts')
-      .select('id, user_id, mode, subtes, mulai, selesai, durasi_detik, skor')
+      .select('id, user_id, mode, subtes, mulai, selesai, durasi_detik, skor, exam_id, exams(judul)')
       .eq('id', attemptId)
       .single(),
     supabase
@@ -191,15 +191,15 @@ export default async function ExamResultPage({ params }: ResultPageProps) {
   let isOverallPassed = false;
   if (attempt.mode === 'tryout') {
     isOverallPassed = isTwkPassed && isTiuPassed && (tkpCount > 0 ? isTkpPassed : true);
-  } else if (attempt.mode === 'subtes_twk') {
+  } else if (attempt.mode === 'subtes_twk' || (attempt.mode === 'subtes' && attempt.subtes === 'TWK')) {
     isOverallPassed = isTwkPassed;
-  } else if (attempt.mode === 'subtes_tiu') {
+  } else if (attempt.mode === 'subtes_tiu' || (attempt.mode === 'subtes' && attempt.subtes === 'TIU')) {
     isOverallPassed = isTiuPassed;
-  } else if (attempt.mode === 'subtes_tkp') {
+  } else if (attempt.mode === 'subtes_tkp' || (attempt.mode === 'subtes' && attempt.subtes === 'TKP')) {
     isOverallPassed = isTkpPassed;
   } else {
-    // latihan_topik / ulangi_salah
-    isOverallPassed = totalScore > 0;
+    // latihan_topik / ulangi_salah: minimal akurasi 65%
+    isOverallPassed = userAnswers.length > 0 && totalCorrect / userAnswers.length >= 0.65;
   }
 
   const formatDuration = (seconds: number | null) => {
@@ -209,14 +209,23 @@ export default async function ExamResultPage({ params }: ResultPageProps) {
     return `${m} menit ${s} detik`;
   };
 
+  const examTitle = Array.isArray((attempt as any).exams)
+    ? (attempt as any).exams[0]?.judul
+    : (attempt as any).exams?.judul;
+
   const getModeTitle = (mode: string) => {
+    if (examTitle) return examTitle;
     switch (mode) {
       case 'tryout':
         return 'Try Out Penuh SKD';
+      case 'subtes':
+        return attempt.subtes ? `Subtes ${attempt.subtes}` : 'Latihan Subtes';
       case 'subtes_twk':
         return 'Subtes Wawasan Kebangsaan (TWK)';
       case 'subtes_tiu':
         return 'Subtes Intelegensia Umum (TIU)';
+      case 'subtes_tkp':
+        return 'Subtes Karakteristik Pribadi (TKP)';
       case 'latihan_topik':
         return 'Latihan Per Topik';
       case 'ulangi_salah':
