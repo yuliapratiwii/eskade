@@ -6861,11 +6861,11 @@
     "soal": "Diketahui:\n\nA = jumlah buku dalam 12 rak, setiap rak berisi 5 lusin buku\n\nB = 600 buku\n\nBerdasarkan data tersebut, manakah pernyataan yang benar?",
     "gambar_url": null,
     "opsi": {
-      "A": "4A < 5B",
-      "B": "2A > 3B",
-      "C": "A 2  = 2B",
-      "D": "3B > A 2",
-      "E": "A = B"
+      "A": "$4A < 5B$",
+      "B": "$2A > 3B$",
+      "C": "$\\dfrac{A}{2} = 2B$",
+      "D": "$3B > \\dfrac{A}{2}$",
+      "E": "$A = B$"
     },
     "skor_tkp": null,
     "kunci": "A",
@@ -58278,7 +58278,7 @@
     "subtes": "TWK",
     "topik": "Bahasa Indonesia",
     "level": "sedang",
-    "soal": "Berdasarkan bacaan di atas, ide pokok paragraf pertama adalah…",
+    "soal": "Bacalah teks berikut dengan saksama!\n\nPemerintah tengah menggodok rencana kebijakan pembebasan Pajak Pertambahan Nilai (PPN) bagi mobil listrik impor yang masuk ke pasar Indonesia. Kebijakan ini dirancang sebagai insentif awal guna menarik minat produsen otomotif global sebelum mereka membangun fasilitas perakitan di dalam negeri.\n\nDalam rapat terbatas Kementerian Perindustrian, dibahas pula skema batas Tingkat Komponen Dalam Negeri (TKDN) agar dua perusahaan otomotif yang sudah beroperasi tetap memiliki daya saing. Langkah tersebut diharapkan mampu **mengakselerasi** terbentuknya ekosistem kendaraan listrik nasional secara berkelanjutan.\n\nBerdasarkan bacaan di atas, ide pokok paragraf pertama adalah ....",
     "gambar_url": null,
     "opsi": {
       "A": "Rencana pemerintah untuk memperkuat ekosistem investasi mobil listrik di Indonesia",
@@ -58302,7 +58302,7 @@
     "subtes": "TWK",
     "topik": "Bahasa Indonesia",
     "level": "sedang",
-    "soal": "Sinonim dari kata bercetak tebal pada paragraf terakhir bacaan di atas adalah…",
+    "soal": "Bacalah teks berikut dengan saksama!\n\nPemerintah tengah menggodok rencana kebijakan pembebasan Pajak Pertambahan Nilai (PPN) bagi mobil listrik impor yang masuk ke pasar Indonesia. Kebijakan ini dirancang sebagai insentif awal guna menarik minat produsen otomotif global sebelum mereka membangun fasilitas perakitan di dalam negeri.\n\nDalam rapat terbatas Kementerian Perindustrian, dibahas pula skema batas Tingkat Komponen Dalam Negeri (TKDN) agar dua perusahaan otomotif yang sudah beroperasi tetap memiliki daya saing. Langkah tersebut diharapkan mampu **mengakselerasi** terbentuknya ekosistem kendaraan listrik nasional secara berkelanjutan.\n\nSinonim dari kata bercetak tebal (*mengakselerasi*) pada paragraf terakhir bacaan di atas adalah ....",
     "gambar_url": null,
     "opsi": {
       "A": "Menyatukan",
@@ -73444,9 +73444,9 @@
     "sumber": "web",
     "nomor": 1756,
     "subtes": "TIU",
-    "topik": "Soal Cerita",
+    "topik": "Soal Tabel",
     "level": "sedang",
-    "soal": "Perpustakaan hanya bisa menerima batas pengembalian buku selama 3 hari peminjaman. Jika lewat dari tanggal yang ditetapkan, maka akan dikenakan denda sebesar Rp1.000,00 per item. Jika kelas B adalah kelas yang meminjam buku sekitar 30% pada setiap judul buku ternyata terlambat mengembalikan 1 hari, total denda yang harus mereka bayar adalah…",
+    "soal": "Perhatikan tabel stok awal buku di perpustakaan berikut:\n\n| Judul Buku | Jumlah Tersedia |\n| :--- | :---: |\n| Buku A | 50 |\n| Buku B | 80 |\n| Buku C | 40 |\n| Buku D | 60 |\n| Buku E | 110 |\n\nPerpustakaan hanya menerima batas pengembalian buku selama $3$ hari peminjaman. Jika lewat dari tanggal yang ditetapkan, dikenakan denda sebesar $\\text{Rp}1.000{,}00$ per item per hari. Jika kelas B meminjam sebanyak $30\\%$ dari stok awal pada setiap judul buku dan terlambat mengembalikan $1$ hari, total denda yang harus mereka bayar adalah ....",
     "gambar_url": null,
     "opsi": {
       "A": "Rp96.000",
@@ -73457,7 +73457,7 @@
     },
     "skor_tkp": null,
     "kunci": "B",
-    "pembahasan": "⚡ **Trik Cepat:** Identifikasi jenis perbandingan: Senilai (kali silang) vs Berbalik Nilai (pekerja×waktu = tetap), atau gunakan rumus untung/rugi terhadap harga beli 100%.\n\n📖 **Pembahasan:** Jawaban: B Buku A = 50 x 30% = 15 => 15 x 1000 = Rp15.000 Buku B = 80 x 30% = 24 => 24 x 1000 = Rp24.000 Buku C = 40 x 30% = 12 => 12 x 1000 = Rp12.000 Buku D = 60 x 30% = 18 => 18 x 1000 = Rp18.000 Buku E = 110 x 30% = 33 => 33 x 1000 = Rp33.000 Jadi, total denda yang dibayarkan adalah Rp15.000 + Rp24.000 + Rp12.000 + Rp18.000 + Rp33.000 = Rp102.000.",
+    "pembahasan": "⚡ **Trik Cepat:** Total stok awal seluruh buku = $50 + 80 + 40 + 60 + 110 = 340$ buku. Karena meminjam $30\\%$ tiap judul, total buku yang dipinjam = $30\\% \\times 340 = 102$ buku, sehingga denda $1$ hari = $102 \\times \\text{Rp}1.000 = \\text{Rp}102.000$.\n\n📖 **Pembahasan:**\n* **Buku A:** $50 \\times 30\\% = 15$ buku $\\rightarrow \\text{Rp}15.000$\n* **Buku B:** $80 \\times 30\\% = 24$ buku $\\rightarrow \\text{Rp}24.000$\n* **Buku C:** $40 \\times 30\\% = 12$ buku $\\rightarrow \\text{Rp}12.000$\n* **Buku D:** $60 \\times 30\\% = 18$ buku $\\rightarrow \\text{Rp}18.000$\n* **Buku E:** $110 \\times 30\\% = 33$ buku $\\rightarrow \\text{Rp}33.000$\n\nTotal denda = $15.000 + 24.000 + 12.000 + 18.000 + 33.000 = \\text{Rp}102.000$ (**B**).",
     "pembahasan_gambar": null,
     "status": "published",
     "created_at": "2026-11-25T02:07:37.282+00:00",
